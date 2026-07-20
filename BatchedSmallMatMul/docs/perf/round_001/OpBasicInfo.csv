@@ -1,0 +1,2 @@
+Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
+batched_small_matmul_kernel,vector,583.411682,40,NA,0,3713607,1800,1800,

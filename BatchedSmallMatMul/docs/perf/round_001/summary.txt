@@ -1,0 +1,160 @@
+=== 上板性能统计摘要 ===
+Op: batched_small_matmul_kernel | Type: vector | Duration: 583.411682us | BlockDim: 40 | Freq: 1800/1800
+
+--- PipeUtilization (40 cores, prefix=aiv) ---
+                                  min        avg        max
+  aiv_time(us)               538.34     540.09     582.32
+  vec_ratio%                   9.98      10.00      10.01
+  scalar_ratio%               87.43      87.54      87.60
+  mte2_ratio%                  0.06       0.10       0.18
+  mte3_ratio%                  0.03       0.04       0.06
+  mte2_active_bw               24.2       48.1       71.8    (GB/s)
+  mte3_active_bw               38.5       58.2       77.4    (GB/s)
+
+--- SCALAR 子类耗时 (avg) ---
+  single: 62.27us | dual: 105.04us | wait: 79.44us | wait_ib: 3.39us
+
+--- 头开销 ---
+  Task Duration: 583.411682us | 最长核: 582.32us | 头开销: 1.09us (0.2%)
+
+--- Memory ---
+  GM→UB: 1012.0KB total (25.3KB/core), BW usage: 0.02%
+  UB→GM: 506.0KB total (12.7KB/core), BW usage: 0.01%
+  主存读取: 1027.0KB total
+  主存写入: 511.0KB total
+  Avg MTE2 transfer: 8.30KB (122 instructions total)
+  GM→UB avg BW: 0.04 GB/s
+  UB→GM avg BW: 0.02 GB/s
+
+--- MemoryUB ---
+  UB read BW (vector): avg=1.4 GB/s
+  UB write BW (vector): avg=1.4 GB/s
+  UB read BW (scalar): avg=0.8 GB/s
+  UB write BW (scalar): avg=0.5 GB/s
+
+--- L2Cache ---
+  total_hit: avg=3.4% (min=0.4%, max=6.9%)
+  read_hit: avg=2.7% (min=0.0%, max=5.9%)
+  write_hit: avg=8.1% (min=3.7%, max=14.3%)
+  write cache: hit=90 miss=1012
+
+--- ResourceConflict ---
+  vec_total_cflt: 0.00% | bankgroup_cflt: 0.00% | bank_cflt: 0.00% | resc_cflt: 0.00% | mte_cflt: 0.00%
+  vec_wait: 4.74% | mte2_wait: 0.00% | mte3_wait: 0.00%
+
+--- ArithmeticUtilization ---
+  vec_fp32: 2.0% | vec_misc: 8.0%
+  vec_fops: 621901/core
+
+---   原始数据位置 ---
+  CSV 文件: /data/c50061807/operators/BatchedSmallMatMul/docs/perf/round_001/
+  如需逐核详情，请 Read 对应 CSV 文件。
+
+================================================================================
+                           性能标准判定 (PERFORMANCE JUDGEMENT)
+================================================================================
+
+测试配置: D=4, Batch=8096, doModulo=0, coreNum=40, perCore=202, ubBatchPerIter=202
+
+=== 判定结论: 未达标 (SCALAR Bound 严重瓶颈) ===
+
+=== 达标项 ===
+  ✅ Block Dim = 40 — 使用全部可用核，核利用率良好
+  ✅ Current Freq = Rated Freq = 1800 MHz — 无 DVFS 降频
+  ✅ 头开销 = 0.2% (<10%) — 头开销可忽略
+  ✅ 核间负载均衡: 差异 8.2% (<10%) — 均衡良好（尾核多处理16个batch，成比例增长）
+  ✅ Resource Conflicts: 全部 0.0% — 无 Bank Conflict / 资源冲突
+  ✅ ICache Miss Rate: 0.0% — 代码量合理
+
+=== 未达标项 ===
+  ❌ SCALAR ratio = 87.5% (>>30% 严重阈值) — 主导流水为 SCALAR，非 VEC
+     预期: Elementwise/MatMul 应以 VEC 为主导 (vec_ratio 50-80%)
+     实际: scalar_ratio=87.5%, vec_ratio=10.0%
+  ❌ VEC ratio = 10.0% (<<50%) — 向量计算利用率极低
+  ❌ L2 Total Hit Rate = 3.4% (<<50% 严重阈值) — 缓存命中率极低
+     （数据量极小、一次读取场景，优化空间有限）
+  ⚠ MTE2/MTE3 bandwidth utilization <1% — 搬运占比可忽略（数据量极小）
+
+=== 性能指标总览 ===
+  | 指标              | 实测值       | 标准         | 判定  |
+  |-------------------+-------------+-------------+------|
+  | Task Duration     | 583.41 us   | —           | —    |
+  | Block Dim         | 40          | ≥可用核数    | ✅   |
+  | 主导流水          | SCALAR 87.5%| VEC 应为主导 | ❌   |
+  | VEC ratio         | 10.0%       | >50%(计算型) | ❌   |
+  | SCALAR ratio      | 87.5%       | <30%         | ❌   |
+  | MTE2 ratio        | 0.1%        | <30%         | ✅   |
+  | fixpipe_ratio     | N/A (AIC)   | <5%          | —    |
+  | ICache miss       | 0.0%        | <5%          | ✅   |
+  | Bank Conflict     | 0.0%        | <5%          | ✅   |
+  | L2 Total Hit Rate | 3.4%        | >80%         | ❌   |
+  | 头开销            | 0.2%        | <10%         | ✅   |
+  | 核间负载均衡      | 8.2%        | <10%         | ✅   |
+  | BW Utilization    | <1%         | >60%         | ⚠    |
+
+================================================================================
+                           瓶颈根因分析 (BOTTLENECK ANALYSIS)
+================================================================================
+
+【根本瓶颈】SCALAR Bound — 标量归约循环占据 87.5% 执行时间
+
+  观测数据:
+    - aiv_scalar_time:   avg=471.4 us (87.5%)
+    - aiv_vec_time:      avg=53.9 us  (10.0%)
+    - scalar single:     62.27 us
+    - scalar dual:       105.04 us
+    - scalar wait:       79.44 us
+    - scalar wait_ib:    3.39 us
+
+  根因分析:
+    1. K维标量归约循环: 每个 (i,j) 输出元素需要 K=4 次标量累加，
+       D×D=16 个元素 × 4次 = 64次 scalar add per batch item，
+       × 202 batch items/core = 12,928次 scalar add。
+    2. Mul 使用 Vector API (vec_ratio=10%)，但归约使用 Scalar 循环。
+       Vector Mul 仅占 54 us，Scarlar 归约占 471 us (约为 Mul 的 8.7x)。
+    3. Scalar wait=79us 占 scalar 总时间的 17%，说明标量单元存在等待
+       （可能等待 vector 计算结果就绪或 UB→标量寄存器搬运）。
+
+【次要瓶颈】L2 Cache 命中率极低 (3.4%)
+
+  根因: 数据量极小（每核仅 25 KB），一次性读取后不再复用。
+  影响: 数据搬运本身占比仅 0.14%，L2 miss 影响可忽略。
+  优化空间: 几乎无（数据量不满足 L2 缓存复用条件）。
+
+================================================================================
+                           优化建议 (OPTIMIZATION RECOMMENDATIONS)
+================================================================================
+
+优先级从高到低:
+
+[P1] 向量化归约 — 用 Vector ReduceSum 或矢量累加替代标量循环
+  当前: For k in 0..D: scalar_add(acc, mul_result)
+  优化: 用 AscendC::ReduceSum 对 K 维做向量归约 (如果 API 可用)
+  预期收益: Scalar ratio 从 87.5% → <30%, Vec ratio 从 10% → >50%
+  参考: optimization_quickref.md §1 "VEC Bound" → "低延迟归约"
+
+[P2] 编译期循环展开 — 对 D=4 完全展开所有 4×4×4 循环
+  当前: 三重 for 循环 (i, j, k) 每个用标量迭代
+  优化: 用模板元编程/constexpr 在编译期生成 D×D×D 条平铺指令
+  预期收益: 消除标量循环控制开销 (scalar dual=105us → 减少到接近 scalar single)
+  实现: if constexpr (D==4) { /* 编译期展开 */ } else if constexpr (D==8) ...
+
+[P3] 批量 Vector 横向展开 — 一次处理多 batch 同一 (i,j) 位置
+  当前: 逐 batch 串行计算
+  优化: 将 ubBatchPerIter 个 batch 的相同 (i,j) 元素的 A×B^T 同时做向量乘，
+        利用 Vector 宽度 (256bit/512bit) 并行处理
+  预期收益: Vec ratio 提升, Scalar ratio 降低
+
+[P4] Scalar 等待优化 — 减少标量-向量同步等待
+  当前: scalar_wait=79us (17% of scalar time)
+  可能原因: 标量等待 UB→register 或 vector→scalar 数据就绪
+  优化: 调整 Mul 结果到标量寄存器的数据路径，减少同步开销
+
+================================================================================
+                           验收结论
+================================================================================
+
+  判定: 未达标 (FAIL)
+  原因: SCALAR ratio=87.5% 远超 30% 严重阈值，VEC ratio=10% 远低于计算型算子预期。
+        根本原因为 K 维标量归约替代了向量归约。
+  建议: 优先实施 [P1] 向量化归约，可将 Scalar ratio 从 87.5% 降至可接受范围。

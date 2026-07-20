@@ -1,0 +1,49 @@
+=== 上板性能统计摘要 ===
+Op: abs_kernel_fp32 | Type: vector | Duration: 5.460109us | BlockDim: 40 | Freq: 1800/1800
+
+--- PipeUtilization (40 cores, prefix=aiv) ---
+                                  min        avg        max
+  aiv_time(us)                 2.84       3.67       4.79
+  vec_ratio%                   4.27       8.04      10.31
+  scalar_ratio%               28.93      41.19      61.01
+  mte2_ratio%                 30.46      56.71      73.32
+  mte3_ratio%                 11.27      30.10      44.37
+  mte2_active_bw               39.4       48.1       72.0    (GB/s)
+  mte3_active_bw               70.3       92.0      129.7    (GB/s)
+
+--- SCALAR 子类耗时 (avg) ---
+  single: 0.14us | dual: 0.15us | wait_ib: 0.03us
+
+--- 头开销 ---
+  Task Duration: 5.460109us | 最长核: 4.79us | 头开销: 0.67us (12.3%)
+
+--- Memory ---
+  GM→UB: 4096.0KB total (102.4KB/core), BW usage: 12.25%
+  UB→GM: 4096.0KB total (102.4KB/core), BW usage: 14.43%
+  主存读取: 4115.4KB total
+  主存写入: 4101.0KB total
+  Avg MTE2 transfer: 25.92KB (158 instructions total)
+  GM→UB avg BW: 26.96 GB/s
+  UB→GM avg BW: 26.96 GB/s
+
+--- MemoryUB ---
+  UB read BW (vector): avg=27.0 GB/s
+  UB write BW (vector): avg=27.0 GB/s
+
+--- L2Cache ---
+  total_hit: avg=0.4% (min=0.1%, max=1.2%)
+  read_hit: avg=0.4% (min=0.0%, max=1.2%)
+  write_hit: avg=0.5% (min=0.5%, max=1.2%)
+  write cache: hit=40 miss=8192
+
+--- ResourceConflict ---
+  vec_total_cflt: 0.00% | bankgroup_cflt: 0.00% | bank_cflt: 0.00% | resc_cflt: 0.00% | mte_cflt: 0.00%
+  vec_wait: 66.20% | mte2_wait: 51.24% | mte3_wait: 56.33%
+
+--- ArithmeticUtilization ---
+  vec_fp32: 7.7% | vec_misc: 0.3%
+  vec_fops: 26720/core
+
+--- 原始数据位置 ---
+  CSV 文件: /data/c50061807/operators/Abs/docs/perf/round_001/
+  如需逐核详情，请 Read 对应 CSV 文件。
